@@ -1,6 +1,6 @@
 # jav-code-scanner ↔ Enhanced_Media_Helper 集成指南
 
-> 跨脚本桥协议（2026-08，2026-10 路径更新）。scanner v1.5.94 / EMH v3.7.17（桥本体 3.6.1+）。
+> 跨脚本桥协议（2026-08，2026-10 路径更新）。scanner v1.5.96 / EMH v3.7.19（桥本体 3.6.1+）。
 > 两个脚本都在 `dock/`。悬浮坞只收入口，不改变 `EMH_API` 的方法。
 > 本文档描述两个油猴脚本之间"番号库"协作的全部机制、时序、降级行为与扩展方法。
 
@@ -33,9 +33,10 @@ window.__EMH_API__ = api;     // 幂等标记
 
 | 方法 | 返回 | 版本 | 说明 |
 |---|---|---|---|
-| `addCode(code, title?, remarks?)` | `{ok}` / `{ok:false, exists:true}` / `{ok:false, message}` | 3.6.1 | 添加（先查重，不触发内部重复 toast） |
+| `addCode(code, title?, remarks?, actors?)` | `{ok}` / `{ok:false, exists:true}` / `{ok:false, message}` | 3.6.1 / 3.7.19 | 添加（先查重，不触发内部重复 toast）；`actors` 支持字符串数组或逗号分隔字符串（v3.7.19 加） |
 | `removeCode(code)` | `{ok}` / `{ok:false, missing:true}` | 3.6.2 | 移除（进回收站，7 天可恢复） |
 | `markItem(code, status)` | `{ok}` / `{ok:false, message}` | 3.6.1 | status: `favorite`/`watched`/`unmarked` |
+| `setActors(code, actors)` | `{ok, code, actors}` / `{ok:false, message}` | 3.7.19 | 设置演员（字符串数组或逗号分隔字符串，支持多人） |
 | `getItem(code)` | 深拷贝 item / `null` | 3.6.1 | 含 `magnet` 字段 |
 | `getStatus(code)` | 状态字符串 | 3.6.1 | 注意：**不存在时返回 `'unmarked'`**，判在库要用 `getItem` |
 | `getAll()` | 深拷贝全部 items | 3.6.1 | scanner 用它做 30s 状态缓存 |

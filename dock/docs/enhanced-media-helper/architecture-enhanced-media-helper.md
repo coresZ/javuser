@@ -1,13 +1,13 @@
 # Enhanced_Media_Helper.js · 架构梳理
 
-> 架构文档（2026-08 新建）。对应脚本 `dock/Enhanced_Media_Helper.js` **v3.7.18**。
+> 架构文档（2026-08 新建）。对应脚本 `dock/Enhanced_Media_Helper.js` **v3.7.19**。
 > 下文行号是历史锚点，不再作为当前版本的定位依据。排障以函数名为准。
 
 ## 概述
 
 油猴用户脚本，功能覆盖：
 
-1. **番号库管理器**（Code Manager Panel）：Preact + htm 构建的右侧抽屉面板——全部/关注/已看/未标记/回收站管理、搜索过滤、批量操作、导入导出、键盘导航、主题；
+1. **番号库管理器**（Code Manager Panel）：Preact + htm 构建的右侧抽屉面板——全部/关注/已看/未标记/回收站管理、搜索过滤（含演员）、演员字段编辑、批量操作、导入导出、键盘导航、主题；
 2. **磁力截图预览**：whatslink API 抓取磁力预览（灯箱 + 宫格缩略图 + 懒加载），带并发去重与竞态处理；
 3. **AVWikiDB 宫格截图**：按番号抓取作品页截图，独立缓存；
 4. **javgg.net 站点增强**：列表页注入状态圆点与跳转链接；
@@ -22,14 +22,14 @@
 
 - `@match` 7 条 javgg.net 路径 + `@include` 30+ 域名（与 scanner 高度重合）；`@require` preact@10.19.6 / hooks / htm（jsdelivr，DEPS 另有 cdnjs fallback）+ **Greasy Fork 库 `webdev-component.js`（ID 593538，v3.7.2+：`https://update.greasyfork.org/scripts/593538/1916639/webdev-component.js`；真源 = 仓库 `webdev-library.user.js`）**
 - 授权：`GM_setValue/GM_getValue/GM_addValueChangeListener/GM_xmlhttpRequest/GM_openInTab/unsafeWindow`；`@connect 1cili.com / whatslink.info / avwikidb.com / *`（`*` 为 v3.7.0 起，WebDAV 任意主机需放行一次）
-- 版本策略：3.6.1 起每个桥/灯箱能力变更递增（3.6.4 加 `previewAvwiki` 回调，3.6.5 灯箱 z-index 置顶，3.7.0 加 WebDAV 备份 + 导出/导入桥，3.7.1 WebDAV 内核抽为共享组件 + jav 凭据导入 + 设置卡 UX 改版，3.7.2 组件上 Greasy Fork 库 + @require + 幂等 UMD/解析回退，3.7.4 修复 javgg 列表 `emh-javgg-controls` 溢出被相邻卡片覆盖不可点击，3.7.5 面板新增「未标记」筛选 tab（`CODE_LIBRARY.getUnmarked` + tab 栏横向滚动保护），3.7.6 有 `PageDock` 时番号库入口收进悬浮坞，不再单独放右下角按钮；独立页仍保留自己的入口，3.7.9 通过 Greasy Fork `@require https://update.greasyfork.org/scripts/600709/PageDock.js` 引入悬浮坞，并调用 `PageDock.mount()`，3.7.15 悬浮坞开关控制整个番号库脚本，状态写入 `emh_script_enabled`）
+- 版本策略：3.6.1 起每个桥/灯箱能力变更递增（3.6.4 加 `previewAvwiki` 回调，3.6.5 灯箱 z-index 置顶，3.7.0 加 WebDAV 备份 + 导出/导入桥，3.7.1 WebDAV 内核抽为共享组件 + jav 凭据导入 + 设置卡 UX 改版，3.7.2 组件上 Greasy Fork 库 + @require + 幂等 UMD/解析回退，3.7.4 修复 javgg 列表 `emh-javgg-controls` 溢出被相邻卡片覆盖不可点击，3.7.5 面板新增「未标记」筛选 tab（`CODE_LIBRARY.getUnmarked` + tab 栏横向滚动保护），3.7.6 有 `PageDock` 时番号库入口收进悬浮坞，不再单独放右下角按钮；独立页仍保留自己的入口，3.7.9 通过 Greasy Fork `@require https://update.greasyfork.org/scripts/600709/PageDock.js` 引入悬浮坞，并调用 `PageDock.mount()`，3.7.15 悬浮坞开关控制整个番号库脚本，状态写入 `emh_script_enabled`，3.7.19 番号条目新增演员字段 `actors`（字符串数组，支持多人））
 
 ## 分区地图
 
 | 模块 | 起止行 | 功能 | 关键成员 |
 |---|---|---|---|
 | 常量 | 61–93 | `CILI`（1cili 域名/搜索，66）/ `CONFIG`（存储键、缓存 TTL、状态色、备选站） | |
-| `CODE_LIBRARY` | 94–594 | 番号库数据层 | `init`（自愈：remarks 清洗 + 磁力归一迁移）, `save`（双 key 写 + 事件广播）, `normMagnets`（三形态归一）, `sanitizeMagnetPreview`, `magnetIndex`（id/索引/`idx-N` 统一解析）, `markItem`（不可变更新）, `setTags`, `importData`（清洗归一）, `clearAllPreviewCaches`, `previewCacheStats`, `exportData` |
+| `CODE_LIBRARY` | 94–594 | 番号库数据层 | `init`（自愈：remarks 清洗 + 磁力归一迁移 + 演员归一）, `save`（双 key 写 + 事件广播）, `normMagnets`（三形态归一）, `sanitizeMagnetPreview`, `magnetIndex`（id/索引/`idx-N` 统一解析）, `markItem`（不可变更新）, `setTags`, `normActors`, `setActors`, `importData`（清洗归一）, `clearAllPreviewCaches`, `previewCacheStats`, `exportData` |
 | `UTILS` | 595–627 | toast 事件、字节/时间格式化、URL 白名单 | |
 | `LAZY` | 628–661 | IntersectionObserver 缩略图懒加载 | |
 | `THEME` | 662–686 | 深色/浅色/system，`data-emh-theme` 驱动 | |
@@ -79,10 +79,20 @@
   status: 'unmarked'|'favorite'|'watched',
   remarks: '',                  // 仅字符串（init 自愈清洗）
   tags: [],                     // 字符串数组（setTags 去重）
+  actors: [],                   // 演员：字符串数组，支持多人（normActors 清洗去重）
   magnet: [{ id, value, preview? }],  // 对象数组；preview = whatslink 缓存
   createdDate, modifiedDate, deleteDate?  // ISO 字符串；deleteDate 仅回收站条目
 }
 ```
+
+### 演员字段（v3.7.19）
+
+- 每个番号条目有 `actors: string[]`，可记录多个演员；旧条目没有该字段时按空数组处理（`init` 自愈补 `[]`）。
+- 详情抽屉「信息」区显示「演员」：有则逐个标签展示，无则「暂无演员」；旁边的编辑按钮打开输入框，多个演员用逗号 / 中文逗号 / 顿号分隔。
+- `CODE_LIBRARY.normActors()` 接受字符串数组或分隔字符串，去空、去重（大小写不敏感）；`CODE_LIBRARY.setActors(code, actors)` 写入并保存。
+- 列表行在番号下方显示「演员：…」；搜索同时匹配演员名。
+- 导入时 `importData` 归一 actors；导出原样带出。
+- `EMH_API.addCode(code, title?, remarks?, actors?)` 支持可选第 4 参；另提供 `EMH_API.setActors(code, actors)`。
 
 ### 磁力形态兼容（normMagnets 239 区域）
 

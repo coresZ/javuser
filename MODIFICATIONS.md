@@ -838,6 +838,26 @@
 - `README.md`
 - `AGENTS.md`
 
+### 2026-12-21 · EMH 番号条目新增演员字段（v3.7.19）
+
+**功能**：番号库每个条目可以记录参演演员，支持多个演员：详情抽屉逐个显示演员并可在详情内编辑；列表行显示演员；搜索也匹配演员名。
+
+**修改内容**：
+- `@version` 与 `EMH_API.version` 3.7.18 → 3.7.19。
+- `CODE_LIBRARY` 新增 `normActors`（接受字符串数组或逗号 / 中文逗号 / 顿号 / 换行分隔的字符串，去空去重）与 `setActors`；`add` / `markItem` 新建条目带 `actors: []`，可选参数可写多个演员；`importData` 归一 actors；`init` 自愈旧条目缺失或非数组的 actors 为去重数组。
+- 详情抽屉信息区新增「演员」字段（无则「暂无演员」）及「编辑演员」按钮（多个演员用逗号分隔）；`ItemRow` 在番号下方显示「演员：…」；搜索同时匹配演员，搜索框占位文案改为「搜索番号、备注或演员…」。
+- `EMH_API.addCode(code, title?, remarks?, actors?)` 支持可选第 4 参；新增 `EMH_API.setActors(code, actors)`。
+
+**验证**：`node --check dock/Enhanced_Media_Helper.js` 通过。临时 Node 断言 18 项全部通过：`normActors` 的数组 / 分隔字符串 / 对象 / 去重边界，`add` 与 `markItem` 写入多人演员，`setActors` 更新与去重，`importData` 归一，`exportData` 保留，`init` 为缺 actors 的旧条目补 `[]`。**未在浏览器验证** UI 渲染与编辑交互。
+
+**涉及文件与位置**：
+- `dock/Enhanced_Media_Helper.js`：`@version`、`EMH_API.version`、`CODE_LIBRARY.normActors` / `setActors`、`init` 的 actors 自愈、`add` / `markItem` / `importData`、`ItemRow`、`DetailDrawer`、`editActors`、搜索过滤与占位文案、`EMH_API.addCode` / `setActors`
+- `dock/docs/enhanced-media-helper/architecture-enhanced-media-helper.md`：版本锚点、版本策略、数据模型、演员字段
+- `dock/docs/enhanced-media-helper/standalone-mode.md`：能力覆盖补演员编辑
+- `dock/docs/integration/integration-emh-scanner.md`：版本锚点、API 参考表
+- `dock/docs/page-dock.md`：番号库版本锚点
+- `README.md`：`dock/` 版本表
+
 ---
 
 ## 三、18mh/（18dm 小说下载器）
@@ -1541,6 +1561,23 @@
 **涉及文件与位置**：
 - `docs/enhanced-media-helper/architecture-enhanced-media-helper.md`（迁移 + 引用修复 :187-189 区域）
 - `docs/enhanced-media-helper/standalone-mode.md`（纯迁移）
+
+### 2026-12-21 · EMH 番号条目新增演员字段（v3.7.19）
+
+**功能**：番号库每个条目可以记录参演演员，支持多个演员：详情抽屉逐个显示演员并可在详情内编辑；列表行显示演员；搜索也匹配演员名。
+
+**修改内容**：
+- 脚本 `dock/Enhanced_Media_Helper.js`：`@version` 与 `EMH_API.version` 3.7.18 → 3.7.19；`CODE_LIBRARY.normActors` / `setActors`、`init` 演员自愈、`add` / `markItem` / `importData`、`ItemRow`、`DetailDrawer`、`editActors`、搜索过滤与占位文案、`EMH_API.addCode` / `setActors`（详见二、dock/ 同条记录）。
+- 本目录文档：`architecture-enhanced-media-helper.md` 版本锚点改 v3.7.19，版本策略补记、数据模型补 `actors: string[]` 并新增「演员字段（v3.7.19）」说明；`standalone-mode.md` 能力覆盖补「演员编辑」。
+- `dock/docs/integration/integration-emh-scanner.md` 更新版本锚点与 API 参考表；`dock/docs/page-dock.md` 更新番号库版本锚点；根 `README.md` 更新 dock 版本表。
+
+**验证**：`node --check dock/Enhanced_Media_Helper.js` 通过；临时 Node 演员数据层 18 项断言全部通过。**未在浏览器验证** UI 渲染与编辑交互。
+
+**涉及文件与位置**：
+- `dock/docs/enhanced-media-helper/architecture-enhanced-media-helper.md`：版本锚点、版本策略、数据模型、演员字段
+- `dock/docs/enhanced-media-helper/standalone-mode.md`：能力覆盖
+- `dock/docs/integration/integration-emh-scanner.md`：版本锚点、API 参考表
+- `dock/docs/page-dock.md`：番号库版本锚点
 
 ### 2026-10-07 · 修复 javgg featured 列表链接不可点击（同步架构文档版本）
 

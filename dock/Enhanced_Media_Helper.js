@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name           Enhanced_Media_Helper
-// @version        3.7.18
+// @version        3.7.19
 // @description    Code Manager Panel with javgg site support (Preact + htm) + magnet screenshot preview + Linear UI
 // @author         cores
 // @match          https://javgg.net/tag/to-be-release/*
@@ -142,11 +142,25 @@
                         }
                     }
                 };
+                // 自愈：演员字段统一为去重字符串数组（旧数据缺省视为空数组）
+                let actorsFixed = false;
+                const fixActors = (list) => {
+                    for (const it of list) {
+                        if (!it) continue;
+                        const norm = this.normActors(it.actors);
+                        if (!Array.isArray(it.actors) || it.actors.length !== norm.length || it.actors.some((a, i) => a !== norm[i])) {
+                            it.actors = norm;
+                            actorsFixed = true;
+                        }
+                    }
+                };
                 if (Array.isArray(this.data.items)) fixRemarks(this.data.items);
                 if (Array.isArray(this.trash.items)) fixRemarks(this.trash.items);
                 if (Array.isArray(this.data.items)) fixMagnets(this.data.items);
                 if (Array.isArray(this.trash.items)) fixMagnets(this.trash.items);
-                if (dataFixed || magnetFixed) {
+                if (Array.isArray(this.data.items)) fixActors(this.data.items);
+                if (Array.isArray(this.trash.items)) fixActors(this.trash.items);
+                if (dataFixed || magnetFixed || actorsFixed) {
                     this.data.lastUpdated = new Date().toISOString();
                     GM_setValue(CONFIG.codeManager.storageKey, JSON.stringify(this.data));
                     this.trash.lastUpdated = new Date().toISOString();
@@ -210,7 +224,7 @@
             return [...this.trash.items];
         },
 
-        add: function(code, title = '', remarks = '') {
+        add: function(code, title = '', remarks = '', actors = []) {
             if (!this.initialized) this.init();
             if (!code) return false;
             const normalizedCode = code.toUpperCase();
@@ -224,6 +238,7 @@
                 status: 'unmarked',
                 remarks: remarks || '',
                 tags: [],
+                actors: this.normActors(actors),
                 createdDate: new Date().toISOString(),
                 modifiedDate: new Date().toISOString()
             });
@@ -433,7 +448,7 @@
             return this.cleanMagnet(s);
         },
 
-        markItem: function(code, status, title = '', remark, magnet) {
+        markItem: function(code, status, title = '', remark, magnet, actors) {
             if (!this.initialized) this.init();
             if (!code) return false;
             // remark 规范化：仅接受字符串；对象/数组转为空（防止 [object Object] 写入）
@@ -454,6 +469,7 @@
                     ...(title ? { title: title } : {}),
                     ...(remark !== undefined ? { remarks: remark } : {}),
                     ...(magnet !== undefined ? { magnet: this.normMagnets(magnet) } : {}),
+                    ...(actors !== undefined ? { actors: this.normActors(actors) } : {}),
                     modifiedDate: new Date().toISOString()
                 };
             } else {
@@ -464,6 +480,7 @@
                     remarks: remark || '',
                     magnet: this.normMagnets(magnet),
                     tags: [],
+                    actors: this.normActors(actors),
                     createdDate: new Date().toISOString(),
                     modifiedDate: new Date().toISOString()
                 });
@@ -487,6 +504,37 @@
                 }
             }
             rec.item.tags = cleaned;
+            rec.item.modifiedDate = new Date().toISOString();
+            return this.save();
+        },
+
+        // 归一化演员：接受字符串数组或分隔字符串（逗号 / 中文逗号 / 顿号 / 换行），去空去重。
+        // 无演员时返回空数组，兼容省略 actors 的旧条目。
+        normActors: function(input) {
+            if (input == null) return [];
+            let arr;
+            if (Array.isArray(input)) arr = input;
+            else if (typeof input === 'string') arr = input.split(/[,，、\n]/);
+            else arr = [input];
+            const cleaned = [];
+            const seen = new Set();
+            for (const a of arr) {
+                const raw = (a && typeof a === 'object') ? (a.name != null ? a.name : (a.value != null ? a.value : '')) : a;
+                const s = String(raw == null ? '' : raw).trim();
+                if (s && !seen.has(s.toLowerCase())) {
+                    seen.add(s.toLowerCase());
+                    cleaned.push(s);
+                }
+            }
+            return cleaned;
+        },
+
+        setActors: function(code, actors) {
+            if (!this.initialized) this.init();
+            if (!code) return false;
+            const rec = this.findItemRecord(code);
+            if (!rec || rec.inTrash) return false;
+            rec.item.actors = this.normActors(actors);
             rec.item.modifiedDate = new Date().toISOString();
             return this.save();
         },
@@ -565,6 +613,7 @@
                         code,
                         remarks: typeof it.remarks === 'string' ? it.remarks : '',
                         tags: Array.isArray(it.tags) ? it.tags : [],
+                        actors: this.normActors(it.actors),
                         magnet: this.normMagnets(it.magnet)
                     };
                 };
@@ -2847,6 +2896,7 @@
         }
 
         function ItemRow({ item, view, multi, selected, kbdSel, onToggle, onOpenDetail, onFav, onWatch, onUnfav, onDelete, onRestore, onPurge }) {
+            const actorList = CODE_LIBRARY.normActors(item.actors);
             return html`
                 <div class="emh-item ${item.status} ${selected ? 'selected' : ''} ${kbdSel ? 'kbd-sel' : ''}" data-code="${item.code}"
                      aria-selected=${kbdSel || undefined}
@@ -2860,6 +2910,7 @@
                          style=${multi ? '' : 'cursor:pointer;'} title="查看详情">
                         <div class="emh-item-code" title="${item.code}">${item.code}</div>
                         ${typeof item.remarks === 'string' && item.remarks ? html`<div class="emh-item-remarks" title="${item.remarks.length > 80 ? item.remarks.slice(0, 80) + '…' : item.remarks}">${item.remarks}</div>` : null}
+                        ${actorList.length ? html`<div class="emh-item-actors" title=${'演员：' + actorList.join('、')}>演员：${actorList.join('、')}</div>` : null}
                     </div>
                     <span class="emh-col-status"><${StatusTag} status=${item.status} /></span>
                     <span class="emh-col-actions">
@@ -2919,7 +2970,7 @@
             `;
         }
 
-        function DetailDrawer({ item, inTrash, onClose, onEdit, onEditTags, onEditMagnet, onEditMagnetItem, onRemoveMagnet, onCopyMagnet, onCopyMagnetItem, onPreviewMagnet, onPreviewMagnetAt, onSearchMagnet, onFav, onWatch, onUnfav, onDelete, onRestore, onPurge, onPreviewAvwiki }) {
+        function DetailDrawer({ item, inTrash, onClose, onEdit, onEditTags, onEditActors, onEditMagnet, onEditMagnetItem, onRemoveMagnet, onCopyMagnet, onCopyMagnetItem, onPreviewMagnet, onPreviewMagnetAt, onSearchMagnet, onFav, onWatch, onUnfav, onDelete, onRestore, onPurge, onPreviewAvwiki }) {
             const drawerBodyRef = useRef(null);
             // 宫格缩略图懒加载
             useEffect(() => {
@@ -2940,6 +2991,7 @@
                 if (typeof input === 'number') { tagList.push(String(input)); return; }
                 if (typeof input === 'object' && input.value != null) extract(input.value);
             })(item.tags);
+            const actorList = CODE_LIBRARY.normActors(item.actors);
 
             // 详情层次统一（侧栏/新页签一致）：Hero 标题 → meta 行 → 信息/磁力卡片
             const metaLine = html`<div class="emh-detail-meta-line">${metaParts.join(' · ')}</div>`;
@@ -2968,7 +3020,20 @@
                     </div>
                 </div>
             `;
-            const infoBlock = html`${remarksBlock}${tagsBlock}`;
+            const actorsBlock = html`
+                <div class="emh-detail-field">
+                    <span class="emh-detail-label">演员</span>
+                    <div class="emh-detail-tags">
+                        ${actorList.length ? actorList.map(a => html`<span class="emh-detail-tag emh-detail-actor">${a}</span>`) : html`<span class="emh-detail-value emh-detail-empty">暂无演员</span>`}
+                        ${!inTrash ? html`
+                            <button class="emh-magnet-op emh-tag-edit" title="编辑演员" aria-label="编辑演员" onClick=${() => onEditActors(item.code)}>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            const infoBlock = html`${remarksBlock}${tagsBlock}${actorsBlock}`;
             const magnetBlock = html`
                 <div class="emh-detail-field">
                     <span class="emh-detail-label">磁力链接 ${magnets.length ? `(${magnets.length})` : ''}</span>
@@ -3181,6 +3246,22 @@
                                 const arr = String(val).split(/[,，、]/).map(s => s.trim()).filter(Boolean);
                                 CODE_LIBRARY.setTags(code, arr);
                                 UTILS.showToast('标签已更新', 'success');
+                            }
+                        }
+                    } });
+                },
+                editActors: (code) => {
+                    const cur = CODE_LIBRARY.getItem(code);
+                    if (!cur) { UTILS.showToast('回收站条目请先恢复再编辑演员', 'warning'); return; }
+                    const list = CODE_LIBRARY.normActors(cur.actors);
+                    PanelStore.set({ prompt: {
+                        title: `编辑演员 (${code})`,
+                        initial: list.join(', '),
+                        placeholder: '多个演员用逗号分隔',
+                        onSubmit: (val) => {
+                            if (val !== null) {
+                                CODE_LIBRARY.setActors(code, val);
+                                UTILS.showToast('演员已更新', 'success');
                             }
                         }
                     } });
@@ -3777,7 +3858,9 @@
                 items = items.filter(i => CODE_LIBRARY.normMagnets(i.magnet).length === 0);
             }
             const q = st.searchQuery.toLowerCase();
-            if (q) items = items.filter(i => i.code.toLowerCase().includes(q) || (typeof i.remarks === 'string' && i.remarks.toLowerCase().includes(q)));
+            if (q) items = items.filter(i => i.code.toLowerCase().includes(q)
+                || (typeof i.remarks === 'string' && i.remarks.toLowerCase().includes(q))
+                || CODE_LIBRARY.normActors(i.actors).some(a => a.toLowerCase().includes(q)));
 
             // 键盘选中索引随列表变化收敛到有效范围（须在 items 计算之后）
             useEffect(() => {
@@ -3871,7 +3954,7 @@
                             </div>
                             <div class="emh-panel-search">
                                 <div class="emh-search-wrapper">
-                                    <input ref=${searchRef} type="text" placeholder="搜索番号或备注…"
+                                    <input ref=${searchRef} type="text" placeholder="搜索番号、备注或演员…"
                                            value=${searchDraft}
                                            onInput=${onSearchInput} />
                                     <button class="emh-search-clear ${searchDraft ? 'visible' : ''}" title="清除"
@@ -3947,7 +4030,7 @@
                                 const detailInTrash = detailItem ? trashList.some(i => i.code.toUpperCase() === detailItem.code.toUpperCase()) : false;
                                 return detailItem ? html`
                                     <${DetailDrawer} item=${detailItem} inTrash=${detailInTrash} onClose=${actions.closeDetail}
-                                        onEdit=${actions.editRemark} onEditTags=${actions.editTags}
+                                        onEdit=${actions.editRemark} onEditTags=${actions.editTags} onEditActors=${actions.editActors}
                                         onEditMagnet=${actions.editMagnet}
                                         onEditMagnetItem=${actions.editMagnetItem} onRemoveMagnet=${actions.removeMagnet}
                                         onCopyMagnetItem=${actions.copyMagnetItem}
@@ -4219,6 +4302,11 @@
                         font-size: 12px; color: var(--emh-text-muted);
                         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                         margin-top: 2px; letter-spacing: 0.1px; max-width: 100%;
+                    }
+                    .emh-item-actors {
+                        font-size: 11px; color: var(--emh-text-muted);
+                        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                        margin-top: 1px; letter-spacing: 0.1px; max-width: 100%;
                     }
                     .emh-item-actions {
                         display: inline-flex; align-items: center; gap: 2px;
@@ -4680,13 +4768,13 @@
         const api = {
             __ready: true,
             name: 'Enhanced_Media_Helper',
-            version: '3.7.18',
+            version: '3.7.19',
             // 添加番号；已存在时返回 { ok:false, exists:true }（不触发内部重复提示）
-            addCode: (code, title, remarks) => {
+            addCode: (code, title, remarks, actors) => {
                 const c = String(code == null ? '' : code).trim().toUpperCase();
                 if (!c || c.length > 40) return { ok: false, message: '番号格式无效' };
                 if (CODE_LIBRARY.getItem(c)) return { ok: false, exists: true, message: '番号库已存在 ' + c };
-                const ok = CODE_LIBRARY.add(c, title, remarks);
+                const ok = CODE_LIBRARY.add(c, title, remarks, actors);
                 return ok ? { ok: true, code: c } : { ok: false, message: '添加失败' };
             },
             // 标记状态：favorite / watched / unmarked
@@ -4696,6 +4784,14 @@
                 if (!['favorite', 'watched', 'unmarked'].includes(status)) return { ok: false, message: '状态无效' };
                 const ok = CODE_LIBRARY.markItem(c, status);
                 return ok ? { ok: true, code: c, status } : { ok: false, message: '标记失败' };
+            },
+            // 设置演员（字符串数组或逗号分隔字符串，支持多人）
+            setActors: (code, actors) => {
+                const c = String(code == null ? '' : code).trim().toUpperCase();
+                if (!c) return { ok: false, message: '番号无效' };
+                if (!CODE_LIBRARY.getItem(c)) return { ok: false, missing: true, message: '番号库中没有 ' + c };
+                const ok = CODE_LIBRARY.setActors(c, actors);
+                return ok ? { ok: true, code: c, actors: CODE_LIBRARY.normActors(actors) } : { ok: false, message: '设置演员失败' };
             },
             // 从番号库移除（进入回收站，保留期内可恢复）
             removeCode: (code) => {
