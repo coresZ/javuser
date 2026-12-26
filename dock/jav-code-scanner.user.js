@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用番号扫描 & 多源搜索
 // @namespace    http://tampermonkey.net/
-// @version      1.5.96
+// @version      1.5.97
 // @description  扫描页面番号，多源搜索与页内预览（iframe/GM 自渲染、拒绝自动降级）、字幕/原名下载、页面高亮自定义、番号库协作（Enhanced_Media_Helper）、扩展宿主（第三方油猴库接入，含选源 picker 按钮组 pickButtons）、全站配置备份（WebDAV 可加密）、window.JavCodeKit 开放 API
 // @author       You
 // @include      *://*jav*/*
@@ -60,8 +60,8 @@
     if (_pageWin.JavCodeKit && _pageWin.JavCodeKit.__ready) return;
 
     const NS = 'jcs';
-    const STYLE_VER = '1.5.96';
-    const SCRIPT_VER = '1.5.96';
+    const STYLE_VER = '1.5.97';
+    const SCRIPT_VER = '1.5.97';
     const IS_CBOX = /(^|\.)cbox\.ws$/i.test(location.hostname || '');
     const CBOX_MSG_SOURCE = 'jcs-cbox';
     const ENC_MARK = 'jcs-aes-gcm-v1';
@@ -1579,9 +1579,9 @@
     const CODE_FIND_RE = /\b(FC2[-_\s]?(?:PPV[-_\s]?)?\d{5,7}|HEYZO[-_\s]?\d{4,5}|[A-Z]{2,10}[-_\s]?\d{2,6}|[A-Z]{2,10}0+\d{2,6}|\d{0,3}[A-Z]{2,10}0+\d{2,6})\b/gi;
 
     const DEFAULT_PROVIDERS = [
-        { id: 'cili', name: '1cili', hint: '磁力搜索', url: 'https://1cili.com/search?q={code}' },
-        { id: 'av123', name: '123AV', hint: '在线播放', url: 'https://123av.com/cn/v/{code_lower}' },
-        { id: 'jable', name: 'Jable', hint: '在线播放', url: 'https://jable.tv/search/{code}/' }
+        { id: 'cili', name: '1cili', hint: '磁力搜索', url: 'https://1cili.com/search?q={code}', openMode: 'embed' },
+        { id: 'av123', name: '123AV', hint: '在线播放', url: 'https://123av.com/cn/v/{code_lower}', openMode: 'embed' },
+        { id: 'jable', name: 'Jable', hint: '在线播放', url: 'https://jable.tv/search/{code}/', openMode: 'embed' }
     ];
 
     const SKIP_SEL = '#' + NS + '-host,#' + NS + '-panel,#' + NS + '-popup,#' + NS + '-pick,#' + NS + '-sub,script,style,noscript,textarea,input,select,option,code,pre,[contenteditable="true"]';
@@ -2153,7 +2153,7 @@
         const o = opts || {};
         if (o.title) return o.title;
         return preferExternalSearch()
-            ? '点击：选搜索网站（新标签打开）· Alt+点击：复制 · Alt+Shift+点击：加入番号库'
+            ? '点击：选搜索网站（按源 内/新 打开）· Alt+点击：复制 · Alt+Shift+点击：加入番号库'
             : '点击：复制 · 双击：在本页打开搜索 · Alt+Shift+点击：加入番号库';
     }
 
@@ -2863,6 +2863,15 @@
             : normalizeProviderMode(mode) === 'iframe' ? 'iframe' : '自动';
     }
 
+    function normalizeProviderOpenMode(mode) {
+        const value = String(mode || '').trim().toLowerCase();
+        return value === 'external' ? 'external' : 'embed';
+    }
+
+    function providerOpenModeLabel(mode) {
+        return normalizeProviderOpenMode(mode) === 'external' ? '新' : '内';
+    }
+
     function normalizeProvider(p, idx) {
         if (!p || typeof p !== 'object') return null;
         const url = String(p.url || p.template || '').trim();
@@ -2873,7 +2882,8 @@
             name: String(p.name || '').trim() || id,
             hint: String(p.hint || '').trim(),
             url: url,
-            mode: normalizeProviderMode(p.mode)
+            mode: normalizeProviderMode(p.mode),
+            openMode: normalizeProviderOpenMode(p.openMode)
         };
     }
 
@@ -4939,7 +4949,7 @@
         const c = String(code || '').trim();
         if (!c) return '';
         if (preferExternalSearch()) {
-            return c + ' · 点击选搜索网站（新标签打开）· Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
+            return c + ' · 点击选搜索网站（按源 内/新 打开）· Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
         }
         return c + ' · 点击在本页搜索 · Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
     }
@@ -7479,7 +7489,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         // 设置入口（设置页挂在搜索窗内）
         panel.querySelector('#' + NS + '-cfg-btn').onclick = () => {
             const code = state.active || state.codes[0] || '';
-            if (code) openSearch(code, { forceFull: true });
+            if (code) openSearch(code, { forceFull: true, forSettings: true });
             else {
                 ensurePopup();
                 const popup = document.getElementById(NS + '-popup');
@@ -7715,8 +7725,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         if (foot) {
             if (preferExternalSearch()) {
                 foot.textContent = n
-                    ? '点击番号 → 选网站，新标签打开 · Alt 复制'
-                    : '输入番号后搜索 · 将在新标签打开';
+                    ? '点击番号 → 选网站，按源内/新打开 · Alt 复制'
+                    : '输入番号后搜索 · 先选源，按源内/新打开';
             } else {
                 foot.textContent = n
                     ? '点击复制 · 双击在本页搜索 · 可改「外/内」打开方式'
@@ -8190,7 +8200,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
             <div class="jcs-source-pane is-on" data-source-pane="providers">
               <div class="jcs-card">
                 <div class="jcs-src-toolbar">
-                  <p>点名称设为当前源；✎ 编辑；× 删除。网址可用 <code>{code}</code> / <code>{CODE}</code> / <code>{code_lower}</code>。</p>
+                  <p>点名称设为当前源；✎ 编辑；× 删除。网址可用 <code>{code}</code> / <code>{CODE}</code> / <code>{code_lower}</code>。打开方式按源设置，内优先（站点或源任一为「内」即本页预览）。</p>
                   <div class="jcs-src-toolbar-btns">
                     <button type="button" class="jcs-btn" id="${NS}-cfg-reset" title="恢复内置搜索源">恢复默认</button>
                     <button type="button" class="jcs-btn solid" id="${NS}-fadd" title="在下方表单添加新搜索源">＋ 添加</button>
@@ -8214,6 +8224,10 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
                     <option value="auto">自动（优先 iframe，失败后新窗口）</option>
                     <option value="iframe">iframe（强制）</option>
                     <option value="fetch">GM 自渲染（强制）</option>
+                  </select></label>
+                  <label>打开方式<select id="${NS}-fopen">
+                    <option value="embed">内 · 本页预览（默认）</option>
+                    <option value="external">新 · 新标签打开</option>
                   </select></label>
                 </div>
                 <p class="jcs-form-tip" id="${NS}-form-tip">提示：保存可用 <kbd>Enter</kbd>，取消编辑可用 <kbd>Esc</kbd></p>
@@ -8371,9 +8385,15 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         ).join('');
         box.querySelectorAll('.jcs-seg').forEach((btn) => {
             btn.onclick = () => {
-                state.provider = btn.getAttribute('data-id') || '';
-                saveProviderId(state.provider);
+                const id = btn.getAttribute('data-id') || '';
+                const p = getProvider(id);
+                state.provider = id;
+                saveProviderId(id);
                 renderProviders();
+                if (providerOpensExternal(p)) {
+                    if (state.active) openExternalProvider(state.active, id);
+                    return;
+                }
                 if (state.active) loadFrame(state.active);
             };
         });
@@ -8454,6 +8474,11 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
     /** 禁嵌探测 / 用户旁出模式 / 页面 CSP */
     function preferExternalSearch() {
         return isUserPreferExternal() || isHostFrameBlocked() || pageMetaBlocksFrames();
+    }
+
+    /** 站点级与源级任一为内 → 本页预览（内优先）；仅站点级与源都要求新标签时才新标签打开 */
+    function providerOpensExternal(p) {
+        return normalizeProviderOpenMode(p && p.openMode) === 'external' && preferExternalSearch();
     }
 
     function applyExtModeUi() {
@@ -8863,7 +8888,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         // 源按钮拆成数组以便溢出收折（一行最多 5，多了进 ⋯）
         const srcBtns = providers.map((p) =>
             '<button type="button" class="jcs-pick-btn" data-id="' + String(p.id).replace(/"/g, '') +
-            '" title="' + String(p.hint || '新窗口打开').replace(/"/g, '') + '">' +
+            '" title="' + String(p.hint || '打开搜索').replace(/"/g, '') + '">' +
             String(p.name || p.id).replace(/</g, '') + '</button>'
         );
         // 分行：搜索源 / 扩展叶子 / 扩展按钮组
@@ -8895,8 +8920,17 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
                         if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
                         closePickGroupPop();
                         btn.style.transform = 'scale(.94)';
-                        openExternalProvider(c, btn.getAttribute('data-id') || '');
+                        const id = btn.getAttribute('data-id') || '';
+                        const p = getProvider(id);
+                        if (providerOpensExternal(p)) {
+                            openExternalProvider(c, id);
+                            closeProviderPicker();
+                            return;
+                        }
+                        state.provider = id;
+                        saveProviderId(id);
                         closeProviderPicker();
+                        runPopupSearch(c);
                     }, true);
                 });
             };
@@ -9609,7 +9643,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const metaBlock = pageMetaBlocksFrames();
         const autoBlock = isHostFrameBlocked() || metaBlock;
         const forceIframe = p && p.mode === 'iframe';
-        const skipEmbed = metaBlock || (!o.forceEmbed && !forceIframe && (userExt || isHostFrameBlocked()));
+        const providerExternal = normalizeProviderOpenMode(p && p.openMode) === 'external';
+        const skipEmbed = metaBlock || (!o.forceEmbed && !forceIframe && (isHostFrameBlocked() || (userExt && providerExternal)));
         if (skipEmbed) {
             if (frame) {
                 try { frame.src = 'about:blank'; } catch (e) { /* ignore */ }
@@ -9670,7 +9705,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
                 name: p.name,
                 url: p.url,
                 hint: p.hint || '',
-                mode: normalizeProviderMode(p.mode)
+                mode: normalizeProviderMode(p.mode),
+                openMode: normalizeProviderOpenMode(p.openMode)
             })),
             providerActive: loadProviderId(),
             providerBlacklist: loadProviderBlacklist(),
@@ -10561,7 +10597,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const fsave = root.querySelector('#' + NS + '-fsave');
         if (fsave) fsave.onclick = () => saveConfigForm();
         // 表单 Enter 保存 / Esc 取消
-        ['fname', 'fid', 'furl', 'fhint', 'fmode'].forEach((k) => {
+        ['fname', 'fid', 'furl', 'fhint', 'fmode', 'fopen'].forEach((k) => {
             const el = root.querySelector('#' + NS + '-' + k);
             if (!el) return;
             el.addEventListener('keydown', (e) => {
@@ -10704,9 +10740,9 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const hint = document.getElementById(NS + '-cfg-open-hint');
         if (hint) {
             if (userExt) {
-                hint.innerHTML = '当前选择：<b>新标签打开</b>。点番号会弹出网站菜单，在新标签页打开。';
+                hint.innerHTML = '当前选择：<b>新标签打开</b>。点番号先出选源面板，源按内/新打开（内优先）。';
             } else if (autoBlock) {
-                hint.innerHTML = '你选了本页预览，但<strong>本站限制了嵌入</strong>，实际仍会用新标签打开。';
+                hint.innerHTML = '本站限制了嵌入：点番号先出选源面板，源设「内」会尝试本页预览（禁嵌时回退），源设「新」用新标签打开。';
             } else {
                 hint.innerHTML = '当前选择：<b>本页预览</b>。点番号在弹窗里打开搜索页。';
             }
@@ -11121,7 +11157,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
                 '<strong><i class="jcs-dot" aria-hidden="true"></i><span>' + name + '</span>' +
                 (active ? '<span class="jcs-prow-tag">使用中</span>' : '') +
                 (editing ? '<span class="jcs-prow-tag">编辑中</span>' : '') +
-                '<span class="jcs-prow-mode">' + escapeHtml(previewModeLabel(p.mode)) + '</span>' +
+                '<span class="jcs-prow-mode" title="预览方式 · 打开方式（内优先）">' +
+                escapeHtml(previewModeLabel(p.mode) + ' · ' + providerOpenModeLabel(p.openMode)) + '</span>' +
                 '</strong>' +
                 '<code>' + url + '</code>' +
                 (hint ? '<small>' + hint + '</small>' : '') +
@@ -11316,6 +11353,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const url = document.getElementById(NS + '-furl');
         const hint = document.getElementById(NS + '-fhint');
         const mode = document.getElementById(NS + '-fmode');
+        const openMode = document.getElementById(NS + '-fopen');
         if (idEl) {
             idEl.value = p.id;
             idEl.dataset.editId = p.id;
@@ -11324,6 +11362,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         if (url) url.value = p.url || '';
         if (hint) hint.value = p.hint || '';
         if (mode) mode.value = normalizeProviderMode(p.mode);
+        if (openMode) openMode.value = normalizeProviderOpenMode(p.openMode);
         updateConfigFormMode();
         renderConfigList();
         scrollFormIntoView();
@@ -11349,6 +11388,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         });
         const mode = document.getElementById(NS + '-fmode');
         if (mode) mode.value = 'auto';
+        const openMode = document.getElementById(NS + '-fopen');
+        if (openMode) openMode.value = 'embed';
         updateConfigFormMode();
         renderConfigList();
         if (o.toast) showToast(o.toast);
@@ -11367,6 +11408,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const urlEl = document.getElementById(NS + '-furl');
         const hintEl = document.getElementById(NS + '-fhint');
         const modeEl = document.getElementById(NS + '-fmode');
+        const openModeEl = document.getElementById(NS + '-fopen');
         const name = (nameEl && nameEl.value || '').trim();
         const url = (urlEl && urlEl.value || '').trim();
         if (!name) {
@@ -11391,7 +11433,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const item = normalizeProvider({
             id, name, url,
             hint: (hintEl && hintEl.value) || '',
-            mode: (modeEl && modeEl.value) || (prevMode && prevMode.mode) || 'auto'
+            mode: (modeEl && modeEl.value) || (prevMode && prevMode.mode) || 'auto',
+            openMode: (openModeEl && openModeEl.value) || (prevMode && prevMode.openMode) || 'embed'
         });
         if (!item) {
             showToast('保存失败，请检查填写内容');
@@ -11438,16 +11481,26 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         }, 30);
     }
 
-    /** 大窗内搜索：始终 loadFrame，不降级旁出选源 */
-    function runPopupSearch(code) {
+    /** 大窗内搜索：源为新且站点外部时转新标签；否则 loadFrame 本页预览（不降级旁出选源） */
+    function runPopupSearch(code, opts) {
         const q = String(code || '').trim();
         if (!q) {
             showToast('请输入番号');
             return '';
         }
         closeProviderPicker();
-        const root = ensurePopup();
         state.provider = state.provider || loadProviderId();
+        const currentProvider = getProvider(state.provider);
+        if (!(opts && opts.forcePreview) && providerOpensExternal(currentProvider)) {
+            const normalized = normalizeSearchCode(q);
+            if (!normalized) {
+                showToast('请输入番号');
+                return '';
+            }
+            openExternalProvider(normalized, currentProvider ? currentProvider.id : state.provider);
+            return normalized;
+        }
+        const root = ensurePopup();
         const c = rememberCode(q);
         if (!c) {
             showToast('请输入番号');
@@ -11491,9 +11544,11 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
     function openSearch(code, opts) {
         const o = opts || {};
         const normalized = normalizeSearchCode(code);
-        // 大窗已开：只在窗内换源/换番号，绝不改走旁出菜单
+        // 大窗已开：只在窗内换源/换番号；源为新且站点外部时由 runPopupSearch 转新标签
         if (isSearchPopupOpen() || o.forceFull) {
-            if (normalized || String(code || '').trim()) runPopupSearch(normalized || code);
+            if (normalized || String(code || '').trim()) {
+                runPopupSearch(normalized || code, { forcePreview: !!o.forSettings });
+            }
             else {
                 ensurePanel();
                 closeProviderPicker();
@@ -11509,11 +11564,8 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
             }
             return;
         }
-        // 新标签模式：先在番号边上弹出选源面板，点源名再新开标签
-        const currentProvider = getProvider(state.provider || loadProviderId());
-        const forceIframe = currentProvider && currentProvider.mode === 'iframe'
-            && !isProviderHostBlacklisted(currentProvider);
-        if (preferExternalSearch() && !forceIframe) {
+        // 站点级外部：一律先出选源面板，再按源 内/新 打开（内优先）
+        if (preferExternalSearch()) {
             let anchor = o.anchor || null;
             if (!anchor && o.event && o.event.currentTarget) anchor = o.event.currentTarget;
             openProviderPicker(normalized || code, anchor);
@@ -12051,7 +12103,9 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
             if (el) el.checked = !!state.subUseOriginalName;
             refreshSubtitleListView();
         },
-        DEFAULT_PROVIDERS: DEFAULT_PROVIDERS.map((p) => Object.assign({}, p)),
+        DEFAULT_PROVIDERS: DEFAULT_PROVIDERS.map((p) => Object.assign({}, p, {
+            openMode: normalizeProviderOpenMode(p.openMode)
+        })),
         // 扩展宿主 API（契约 v1.1：dock/docs/jav-code-scanner/jcs-extension-contract.md）
         extensions: {
             register: (manifest, source) => registerExtension(manifest, source),

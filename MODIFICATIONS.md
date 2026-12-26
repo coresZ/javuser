@@ -838,6 +838,42 @@
 - `README.md`
 - `AGENTS.md`
 
+### 2026-10-29 · 悬浮坞菜单收起、角标不再重建、大窗下不被盖住（PageDock v1.3.9）
+
+**功能**：点名字后菜单收起，不再压在刚打开的面板上；扫描数量不再让菜单每 0.6 秒重建一次；扫描大窗打开时悬浮坞仍在最上层；打开态与停用态更容易分辨，触屏热区 44px，Esc 可关菜单。
+
+**问题**（2026-10-29 产品与视觉评审）：
+- 左边名字的 click 只切换状态，菜单一直开着，盖住扫描侧栏、CC 面板与番号库抽屉的右下区域；三个接入脚本也都没有调用 `close()`。
+- `setBadge` 无条件 `renderMenu()` 整体重建菜单。悬浮坞挂在 `body` 内，扫描监听 `body` 的 `MutationObserver` 看到菜单变化后 600ms 重扫，重扫又调用 `setBadge`，形成永续循环。实测四脚本同页零交互 10 秒：`setBadge` 17 次、菜单记录 68 条，值始终不变。
+- 扫描大窗锁滚动时给 `body` 设 `position: fixed`，`body` 成为层叠上下文，悬浮坞被压到挂在 `<html>` 下的 `#jcs-host` 之下。
+- 打开态底色（.08）比悬停（.1）还淡；停用行整行 `opacity: .45`，右边开关也像不可用；角标 10px 白字对 `#0a84ff` 约 3.6:1；触屏热区 36/28px；`mousemove` 与非 passive 的 `touchmove` 全站常驻在 `document` 上；慢速拖动按相邻两步判断位移，松手后弹回原处；窗口缩小再放大后浮钮停在中途；没有 Esc 关菜单。
+
+**修改内容**：
+- `@version` 与桩内 `version` 1.3.8 → 1.3.9。
+- 左边名字：回调之后在 `finally` 里 `setOpen(false)` 收起菜单。右边开关行为不变，菜单保持展开。
+- `setBadge`：值未变直接返回；变化时由 `paintBadge` 只改该行角标文字，必要时增删角标节点，不再 `renderMenu()`。
+- 挂载点：宿主插到 `<html>` 下、`<body>` 之前（没有 body 时追加到 `<html>` 末尾）。脱离 `body` 的层叠上下文，`body` 上的 MutationObserver 也看不到菜单变化；同为最高 z-index 的番号库灯箱、字幕提示仍按文档顺序在悬浮坞之上。
+- 打开态：行底色 .12、左侧 3px 竖条、名字加粗、标记提亮；悬停仍是 .1 底色。停用态：只淡化名字按钮，开关保持不透明。角标底色 `#0a6fe0`（对白字 4.81:1）、11px。
+- 菜单：按所在一侧剩余空间设置 `max-height` / `max-width`，项多或屏幕矮时在菜单内滚动；滚动条按 AGENTS.md 规范只画 thumb、轨道透明；名字过长时显示省略号。
+- 样式隔离：宿主及子元素 `box-sizing: border-box`，显式 `line-height` / `font-weight` / `letter-spacing`，不再随页面全局样式变化。
+- 触屏：`pointer: coarse` 下行、名字按钮、开关热区 44px；浮钮视觉仍 36px，`::after` 外扩 4px 热区。
+- 拖动：move / end 监听只在拖动期间挂到 `document`，松手移除；补 `touchcancel`；右键不进入拖动；位移按离起点的累计距离判断；松手在浮钮外时稍后清除「刚拖过」标记，不吞掉下一次键盘操作。
+- 缩放：resize 时按记住的位置（没拖过则为默认右下角）重新夹进视口。位置另在内存中保留一份，`localStorage` 不可写时本次会话仍能记住。
+- 键盘与读屏：Esc 收起菜单（捕获阶段处理并停止传播，不连带关掉下面脚本的面板），焦点还给浮钮；Enter / 空格打开时焦点进入第一项；鼠标点名字收起后不把焦点留在隐藏的按钮上；`register` 重建菜单时焦点放回同一控件。开关改 `role="switch"` + `aria-checked`，名字按钮加 `aria-pressed`，浮钮加 `aria-controls`，菜单 `role="group"`。
+- `prefers-reduced-motion: reduce` 下关闭菜单与开关动画。
+
+**验证**：
+- `node --check dock/page-dock.user.js`、`git diff --check` 通过。
+- 无头 Chrome（CDP）专项检查 37/37 通过：挂载位置；点名字收起、点开关不收起；`setBadge` 同值 ×50 零 DOM 变化、换值原地更新；拖动监听只在拖动期间存在；每步 1px 的慢速拖动落到新位置；右键不拖动；Esc 不漏给页面上后绑定的捕获与冒泡监听；缩放后回到原位；13 项时菜单不出视口且轨道透明；减少动态；粗指针热区 44px；存储不可写时的位置记忆；同页两份库只有一个实例；`<body>` 出现前登记。
+- 用评审 harness 复测四脚本同页：零交互 10 秒 `setBadge` 0 次、菜单记录 0 条、body 记录 0 条（修改前 17 / 68 / 68）；扫描大窗与番号库抽屉同时打开时，浮钮和展开的菜单在 `elementFromPoint` 下都在最上层（修改前被 `#jcs-popup` 盖住）；harness 全量 20 个场景复跑，脚本异常、控制台错误、步骤失败均为 0。
+- 仍可复现、属扫描脚本自身的问题（不在本次范围）：从悬浮坞停用「扫描」后新增番号仍被高亮、按「/」仍打开扫描面板（悬浮坞该行同时出现 `is-off` 与 `is-active`）、重新启用后扩展脚本注入两次。悬浮坞这边同值 `setBadge` 已不再重建菜单（M2 场景菜单记录 0 条）。
+- 未验证：iOS Safari / Userscripts 真机。Greasy Fork 600709 尚未发布；发布后 Tampermonkey 可能需要手动更新外部库缓存。
+
+**涉及文件与位置**：
+- `dock/page-dock.user.js`：元信息与桩 `version`、`setBadge`、`paintBadge`（新增）、`readPos` / `defaultPos` / `place`、`placeMenu`、`setOpen`、`focusFirst`（新增）、`paintItem`、`renderMenu`、`mount`（样式、挂载点、拖动绑定、Esc、resize）
+- `dock/docs/page-dock.md`：版本、两控件行为、`close()`、重建说明，新增「挂载位置与层级」「触屏与键盘」
+- `README.md`：dock 表版本号、两控件说明
+
 ### 2026-12-21 · EMH 番号条目新增演员字段（v3.7.19）
 
 **功能**：番号库每个条目可以记录参演演员，支持多个演员：详情抽屉逐个显示演员并可在详情内编辑；列表行显示演员；搜索也匹配演员名。
@@ -1536,6 +1572,32 @@
 - `PROJECT-STATUS.md`（开发工作流速查）
 - `dock/docs/jav-code-scanner/README.md`（§2.1 悬浮坞左右控件，2026-10-17）
 - `docs/jav-code-scanner/MODIFICATIONS.md`（项目约束）
+
+### 2026-12-26 · 每个搜索源可单独设置「内/新」打开方式（JCS v1.5.97）
+
+**功能**：搜索源新增打开方式：内 = 本页预览，新 = 新标签打开；默认内。内优先：站点级实际为外部（手动选「新标签」或本站被判定禁嵌）且源也为「新」时才新标签打开，任一方为「内」走本页预览（站点禁嵌且源为内时仍按原有回退提示）。选源面板不显示各源的打开方式。
+
+**修改内容**：
+- `@version` / `STYLE_VER` / `SCRIPT_VER` 1.5.96 → 1.5.97。
+- 搜索源数据新增 `openMode`（`embed` = 内 / `external` = 新，默认 `embed`）；新增 `normalizeProviderOpenMode` / `providerOpenModeLabel`；`normalizeProvider`、`DEFAULT_PROVIDERS`、配置导出的 providers、`JavCodeKit.DEFAULT_PROVIDERS` 同步；旧配置/旧备份缺字段按内处理。
+- 设置 → 搜索源：表单新增「打开方式」下拉（内 · 本页预览（默认）/ 新 · 新标签打开），支持编辑回填、清空重置、保存与 Enter/Esc；源列表标签显示「预览方式 · 内/新」；工具条补充内优先说明。
+- 打开逻辑：新增 `providerOpensExternal(p)`（`openMode === 'external'` 且 `preferExternalSearch()` 为真才算新标签）；选源面板点源按内/新分支（内 → 设置当前源、关闭面板并 `runPopupSearch` 本页打开；新 → `openExternalProvider`）；大窗内换源与窗内搜索同规则（`runPopupSearch` 遇外部源转新标签；设置入口用 `forcePreview` 保留弹窗设置可达）；`openSearch` 在站点级外部时一律先出选源面板，去掉原 `forceIframe` 短路以免源设「新」被强制 iframe 忽略；`loadFrame` 的 `skipEmbed` 改为 `metaBlock || (!o.forceEmbed && !forceIframe && (isHostFrameBlocked() || (userExt && providerExternal)))`，站点手动新标签时源设内仍允许嵌入，`forceIframe` / `forceEmbed` 与禁嵌/CSP 回退逻辑不变。
+- 站点级入口流程不变（内 → 直接本页；外部/自动禁嵌 → 先出选源面板）；大窗「外链」与预览失败回退里的源按钮仍是显式新标签入口。
+- 选源面板按钮保持原样，不显示内/新；按钮 title 恢复为源备注或「打开搜索」。
+- 文案：`chipTitleText`、`codeLinkTitle`、面板脚注、常规 tab 打开方式提示、`openSearch` 注释改为按源内/新打开与内优先。
+
+**验证**：
+- `node --check dock/jav-code-scanner.user.js`、`git diff --check` 通过。
+- 临时 Node 静态断言 38 项全部通过：版本三处、`normalizeProviderOpenMode` 默认内、`normalizeProvider` 含 `openMode`、导出/导入默认、表单回填/重置/保存/键盘、列表标签、`providerOpensExternal` 双条件、选源面板与大窗换源分支、`openSearch` 移除 `forceIframe` 短路、`runPopupSearch` 外部源转新标签与 `forcePreview` 设置入口、`loadFrame` skipEmbed、选源面板不显示打开方式（无角标、无 open-mode title/aria-label）、文案与文档锚点。
+- 未验证：未在浏览器/真机验证选源面板与表单的视觉、真实 iframe 加载与新标签打开行为。
+
+**涉及文件与位置**：
+- `dock/jav-code-scanner.user.js`：版本三处、`DEFAULT_PROVIDERS`、`normalizeProviderOpenMode` / `providerOpenModeLabel` / `normalizeProvider`、`openProviderPicker`、`renderProviders`、`providerOpensExternal`、`openSearch`、`runPopupSearch`、`loadFrame`、`collectConfigBundle`、`chipTitleText` / `codeLinkTitle` / `renderPanelMeta` / `syncConfigGeneralUi`、`renderConfigList`、表单三个函数、`JavCodeKit.DEFAULT_PROVIDERS`
+- `dock/docs/jav-code-scanner/README.md`：§1 / §2.2 / §2.4 / §3.4 / §3.5 / §4 / §5
+- `README.md`：dock 版本表
+- `dock/docs/page-dock.md`：接入表扫描版本
+- `dock/docs/integration/integration-emh-scanner.md`：版本锚点
+- `MODIFICATIONS.md`：本条目；并解决 stash pop 冲突（保留 2026-10-29 PageDock v1.3.9 与 2026-12-21 EMH v3.7.19 两条记录）
 
 ---
 

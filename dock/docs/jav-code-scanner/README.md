@@ -5,7 +5,7 @@
 
 ## 1. 这是什么
 
-单文件油猴脚本：`dock/jav-code-scanner.user.js`（严格模式 IIFE，当前 **v1.5.96**）。
+单文件油猴脚本：`dock/jav-code-scanner.user.js`（严格模式 IIFE，当前 **v1.5.97**）。
 
 功能全景：页面番号扫描高亮 → 点击即搜 → 多源切换与页内预览（iframe / GM 自渲染、
 拒绝自动降级）→ 操作条（字幕 / 复制 / 番号库 / 剧照 / 扩展按钮）→ 配置面板六个 tab
@@ -26,11 +26,15 @@
 ### 2.2 扫描与搜索
 
 1. 脚本启用时，页面加载后自动扫描番号并高亮。手动重扫从扫描面板里的重扫按钮进入。
-2. 点页面高亮番号：本页预览模式打开搜索大窗；新标签模式先弹出选源面板，再点源名新开标签。
+2. 点页面高亮番号时，打开方式由「站点级两档 + 每源打开方式」决定，遵循**内优先**：
+   - 站点级「点番号时」流程不变：「本页预览」直接用当前源在本页预览；「新标签打开」先出选源面板，再按所选源的打开方式打开。
+   - 每个搜索源可单独设「打开方式」：**内** = 本页预览，**新** = 新标签打开；未设置或旧配置默认「内」。
+   - 站点级实际为外部（手动选「新标签打开」或本站被判定禁嵌）**且**所选源为「新」时才新标签打开；任一方为「内」都走本页预览。站点禁嵌且源为「内」时，仍按原有回退提示。
+   - 选源面板不显示各源的打开方式；点源后按上述「内优先」规则打开：内源在本页预览大窗打开，新源按规则新标签打开。
    侧栏 `#jcs-panel` 在「内」模式不同：单击番号是复制，双击才在本页搜索。
-3. 大窗顶栏可换源（点源名）；`Esc` 关闭、`/` 或 `J` 聚焦搜索框重搜。
+3. 大窗顶栏可换源（点源名），换源与窗内搜索同样按源的打开方式与内优先规则决定本页预览或新标签；`Esc` 关闭、`/` 或 `J` 聚焦搜索框重搜；大窗「外链」按钮仍是显式新标签入口。
 4. 预览打不开时的行为链：**已有黑名单命中 → 只允许新窗口；iframe 被拒 → 当次降级 GM
-   自渲染或提示新标签打开**。预览失败不再自动写入黑名单；内置域名与手动添加的条目仍生效。
+   自渲染或提示新标签打开**；回退里的源按钮仍是显式新标签入口。预览失败不再自动写入黑名单；内置域名与手动添加的条目仍生效。
 
 ### 2.3 操作条（当前番号操作）
 
@@ -48,10 +52,10 @@
 
 | Tab | 能做什么 | 关键操作 |
 |---|---|---|
-| 常规 | 主题（深/浅）、点番号时的行为（新标签/本页预览）、嵌入策略 | 勾选即生效 |
+| 常规 | 主题（深/浅）、点番号时的行为（站点级两档：新标签/本页预览）、嵌入策略 | 勾选即生效 |
 | 高亮 | 全局高亮样式 / 站点自定义选择器 / 番号正则范围 | 「框选」按钮可页面点选元素自动生成选择器 |
 | 操作 | 上述操作条四键的「显示按钮」与「收进 ⋯ 菜单」开关 | 两列开关，即时生效 |
-| 搜索源 | 源 CRUD（URL 模板支持 `{code}`/`{CODE}`/`{code_lower}`）+ 每源预览方式 | 预览方式：自动 / iframe 强制 / GM 自渲染强制 |
+| 搜索源 | 源 CRUD（URL 模板支持 `{code}`/`{CODE}`/`{code_lower}`）+ 每源预览方式 + 每源打开方式（内/新，默认内，内优先） | 预览方式：自动 / iframe 强制 / GM 自渲染强制；打开方式下拉：内 · 本页预览（默认）/ 新 · 新标签打开；搜索源列表标签同时显示预览方式与打开方式 |
 | 扩展 | 扩展库接入与管理（见 §2.5） | 添加 URL / 开关 / 复制 / 删除 / 卸载 |
 | 备份 | 全部站点配置导出 / 导入 / WebDAV | 导出含扩展源；WebDAV 支持加密 |
 
@@ -146,7 +150,7 @@ JavCodeKit.extensions.register(MANIFEST)     // 手动注册（调试 manifest �
 ```jsonc
 {
   "app": "jav-code-scanner", "scope": "all-sites",
-  "bundleVersion": 3, "scriptVersion": "1.5.91",
+  "bundleVersion": 3, "scriptVersion": "1.5.97",
   "global": {
     "providers": [...], "providerActive": "...", "providerBlacklist": [...],
     "theme": "...", "hl": {...}, "codeActions": {...},
@@ -159,7 +163,7 @@ JavCodeKit.extensions.register(MANIFEST)     // 手动注册（调试 manifest �
 ```
 
 导出（`exportConfigJson`）/ 导入（`importConfigBundle`）/ WebDAV 上传下载共用该结构；
-导入支持新旧格式自动识别，扩展源按 URL 去重合并。
+导入支持新旧格式自动识别，扩展源按 URL 去重合并。`providers` 每项含 `openMode`（`embed` = 内 / `external` = 新）；旧备份或旧配置缺少该字段时按「内」导入。
 
 ### 3.5 宿主实现锚点（排障用，行号以 grep 实时为准）
 
@@ -174,7 +178,7 @@ JavCodeKit.extensions.register(MANIFEST)     // 手动注册（调试 manifest �
 | 按钮插槽 | `buildCodeActions`（`data-act="ext:{id}:{act}"` 路由 + `flashActDone`） |
 | 配置 UI | `renderExtensionsTab` / `bindExtensionsTab` / `setConfigTab` |
 | 握手 | `dispatchKitReady`（`jcs:kit-ready` 双 dispatch） |
-| 打开方式 | `openSearch`（新标签先 `openProviderPicker`）/ `openExternalProvider` / `openUrlInNewTab` |
+| 打开方式 | `normalizeProviderOpenMode` / `providerOpensExternal`（内优先：站点与源都为「新」才外开）；`openSearch`（站点级新标签先 `openProviderPicker`）/ `openProviderPicker`（按所选源 openMode 打开：内源本页预览，新源按内优先规则新标签）/ `openExternalProvider` / `openUrlInNewTab` |
 | 黑名单 | `markProviderHostBlacklisted`（v1.5.89 起空操作；内置与手动名单仍由 `isProviderHostBlacklisted` 生效） |
 | 侧栏番号 | `bindChipCopy`（「内」单击复制、双击 `openSearch`；「外」单击出选源） |
 
@@ -182,7 +186,7 @@ JavCodeKit.extensions.register(MANIFEST)     // 手动注册（调试 manifest �
 
 | 路径 | 说明 |
 |---|---|
-| `dock/jav-code-scanner.user.js` | 唯一产品文件（当前 v1.5.96） |
+| `dock/jav-code-scanner.user.js` | 唯一产品文件（当前 v1.5.97） |
 | `dock/docs/jav-code-scanner/jcs-extension-contract.md` | 扩展契约 v1.1（对外发布物，宿主 ≥ v1.5.81） |
 | `MODIFICATIONS.md`（仓库根）的「四、dock/docs/jav-code-scanner/」小节 | 修改协议与记录（改前读、改后回填） |
 | `dock/docs/integration/integration-emh-scanner.md` | 与 EMH 的双脚本协作协议 |
@@ -192,7 +196,7 @@ JavCodeKit.extensions.register(MANIFEST)     // 手动注册（调试 manifest �
 
 ## 5. 已知事项
 
-- 行号级架构文档已删除（停在 v1.5.71，与 v1.5.91 对不上）。排障用本文件 §3.5 的函数名，不要依赖旧行号。
+- 行号级架构文档已删除（停在 v1.5.71，与当前版本 v1.5.97 对不上）。排障用本文件 §3.5 的函数名，不要依赖旧行号。
 - 扩展会话级开关：关闭后刷新恢复启用；形态 B 注入无运行中撤销（浏览器限制）。
 - `l.userjs.min.js` 类自执行库可注入运行，但不调 `register` 就不受管控。
 - 内置 lib/shot 按钮走 `EMH_API` 直连桥，不经过扩展注册表（迁移见契约 §10 边界）。

@@ -29,12 +29,12 @@
 
 | 文件 | 版本 | 定位 |
 |---|---|---|
-| `page-dock.user.js` | v1.3.8 | 悬浮坞库。Greasy Fork [600709](https://update.greasyfork.org/scripts/600709/PageDock.js)，引用不钉版本号 |
-| `jav-code-scanner.user.js` | v1.5.96 | 番号扫描。扫描数量显示在悬浮坞「扫描」旁边 |
+| `page-dock.user.js` | v1.3.9 | 悬浮坞库。Greasy Fork [600709](https://update.greasyfork.org/scripts/600709/PageDock.js)，引用不钉版本号 |
+| `jav-code-scanner.user.js` | v1.5.97 | 番号扫描。扫描数量显示在悬浮坞「扫描」旁边；搜索源可单独设内/新打开方式 |
 | `Enhanced_Media_Helper.js` | v3.7.19 | 番号库。番号条目新增演员字段（支持多人，可编辑、可搜索） |
 | `jable & miss.user.js` | v6.4 | Missav / Jable 字幕与评论时间跳转。兼容 iOS Userscripts；移动端面板收窄；字号与位置三项记忆 |
 
-悬浮坞每一行有两个控件：左边打开或关闭对应面板，右边启用或停用整个脚本。脚本关闭时左边变灰，点了没有反应。打开右边开关不会顺便打开面板。
+悬浮坞每一行有两个控件：左边打开或关闭对应面板，右边启用或停用整个脚本。脚本关闭时左边变灰，点了没有反应。打开右边开关不会顺便打开面板。点左边名字后菜单自动收起；点右边开关菜单保持展开。
 
 新脚本接入见 [`dock/docs/page-dock.md`](dock/docs/page-dock.md)。
 
