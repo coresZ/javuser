@@ -30,7 +30,7 @@
 | 文件 | 版本 | 定位 |
 |---|---|---|
 | `page-dock.user.js` | v1.3.9 | 悬浮坞库。Greasy Fork [600709](https://update.greasyfork.org/scripts/600709/PageDock.js)，引用不钉版本号 |
-| `jav-code-scanner.user.js` | v1.5.97 | 番号扫描。扫描数量显示在悬浮坞「扫描」旁边；搜索源可单独设内/新打开方式 |
+| `jav-code-scanner.user.js` | v1.5.98 | 番号扫描。扫描数量显示在悬浮坞「扫描」旁边；搜索源可单独设内/新/跟随（外部）打开方式 |
 | `Enhanced_Media_Helper.js` | v3.7.19 | 番号库。番号条目新增演员字段（支持多人，可编辑、可搜索） |
 | `jable & miss.user.js` | v6.4 | Missav / Jable 字幕与评论时间跳转。兼容 iOS Userscripts；移动端面板收窄；字号与位置三项记忆 |
 

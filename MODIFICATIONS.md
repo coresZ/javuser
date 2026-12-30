@@ -1599,6 +1599,33 @@
 - `dock/docs/integration/integration-emh-scanner.md`：版本锚点
 - `MODIFICATIONS.md`：本条目；并解决 stash pop 冲突（保留 2026-10-29 PageDock v1.3.9 与 2026-12-21 EMH v3.7.19 两条记录）
 
+### 2026-12-30 · 搜索源打开方式新增「跟随（外部）」并改为源级优先（JCS v1.5.98）
+
+**功能**：每个搜索源的打开方式由两档改为三档：内（始终本页预览）、新（始终新标签打开）、跟随（外部）（跟随站点级有效设置：手动「新标签打开」或本站被判定禁嵌 / 页面 CSP 时新标签，否则本页预览）；默认内。源级设置优先于站点级，取代 2026-12-26 条目的「内优先」规则。按用户要求，「跟随（外部）」只在 设置 → 搜索源 的打开方式下拉里出现；站点级「常规」tab 仍只有「本页预览 / 新标签打开」两档；选源面板仍不显示各源打开方式。
+
+**修改内容**：
+- `@version` / `STYLE_VER` / `SCRIPT_VER` 1.5.97 → 1.5.98。
+- `normalizeProviderOpenMode` 接受 `embed` / `external` / `follow`，其余回落 `embed`；`providerOpenModeLabel` 返回 内 / 新 / 跟随（外部）。
+- `providerOpensExternal(p)`：`external` → true（不再看站点级）；`follow` → `preferExternalSearch()`；`embed` → false。`normalizeProvider`、配置导出的 providers、导入、`JavCodeKit.DEFAULT_PROVIDERS` 继续透传 `openMode`；内置源与旧配置默认内。
+- 设置 → 搜索源：`#jcs-fopen` 新增 `<option value="follow">跟随（外部）</option>`（排在「新」后）；编辑回填、清空回默认内、保存回退支持三档；工具条、源列表标签（title 去掉「内优先」）、站点级卡片说明与三支 `cfg-open-hint` 同步改为三档与源级优先表述；站点级仍只有两个按钮。
+- 打开链路（保留原分支结构，适配新语义）：`openSearch` 站点级外部先出选源面板、站点级内部直接 `runPopupSearch`；`runPopupSearch` 遇 `providerOpensExternal` 转新标签（源设新时站点级内部也直接新标签）；选源面板点击与大窗换源按源三档打开；设置入口 `forcePreview` 保留。
+- `loadFrame`：`wantsExternal = providerOpensExternal(p)`，`skipEmbed = metaBlock || (!o.forceEmbed && !forceIframe && (wantsExternal || isHostFrameBlocked()))`；站点手动新标签时源设内仍允许嵌入，源设新不再嵌入，follow 跟站点级；新增源设新且站点未禁嵌时的中性回退提示；保留 `forceIframe` / `forceEmbed` / 黑名单 / GM fetch / 回退按钮行为。
+- 文案同步：`chipTitleText` / `codeLinkTitle` / `renderPanelMeta` 去掉「按源 内/新」「本页搜索」等旧表述；标题清理正则由「点击在本页搜索」改为「点击打开搜索」；`syncConfigGeneralUi` 的 `cfg-open-hint`、站点级卡片说明、`openSearch` / `runPopupSearch` 注释按三档与源级优先改写。
+- 文档：`dock/docs/jav-code-scanner/README.md`（§1 / §2.2 / §2.4 / §3.4 / §3.5 / §4 / §5：三档规则、源级优先、跟随（外部）只在搜索源设置、选源面板不显示、版本 1.5.98）、根 `README.md`（版本与描述）、`dock/docs/page-dock.md` / `dock/docs/integration/integration-emh-scanner.md` 版本锚点。
+
+**验证**：
+- `node --check dock/jav-code-scanner.user.js`、`git diff --check` 通过。
+- 临时 Node 静态断言 27 项全部通过（不落盘）：版本三处 1.5.98、三值 normalize 与 label、`providerOpensExternal` 新语义（external 无视站点、follow 随 `preferExternalSearch`、embed false）、表单三选项与站点级两按钮、`loadFrame` 新 `skipEmbed` 与 external 中性回退、选源面板/大窗换源/`runPopupSearch`/`openSearch` 分支、导出/`JavCodeKit.DEFAULT_PROVIDERS`、旧「内优先」/「本页搜索」文案清除、选源面板无角标、文档版本与三档说明一致。（实现者另有 18 项断言通过。）
+- 未验证：未在浏览器/真机验证三档下拉渲染、选源面板与大窗点击后的新标签/本页行为、CSP/禁嵌回退、`forcePreview` 设置入口在 external 源下的表现。
+
+**涉及文件与位置**：
+- `dock/jav-code-scanner.user.js`：版本三处、`normalizeProviderOpenMode` / `providerOpenModeLabel` / `providerOpensExternal`、`loadFrame`（`skipEmbed`、回退提示）、`chipTitleText` / `codeLinkTitle` / `renderPanelMeta` / `syncConfigGeneralUi`、`openSearch` / `runPopupSearch` 注释、设置源表单 `#jcs-fopen`、源列表标签与工具条、标题清理正则（约 3111 / 3149 / 5068）
+- `dock/docs/jav-code-scanner/README.md`
+- `README.md`
+- `dock/docs/page-dock.md`
+- `dock/docs/integration/integration-emh-scanner.md`
+- `MODIFICATIONS.md`：本条目
+
 ---
 
 ## 五、dock/docs/enhanced-media-helper/（EMH 文档域）

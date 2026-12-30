@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用番号扫描 & 多源搜索
 // @namespace    http://tampermonkey.net/
-// @version      1.5.97
+// @version      1.5.98
 // @description  扫描页面番号，多源搜索与页内预览（iframe/GM 自渲染、拒绝自动降级）、字幕/原名下载、页面高亮自定义、番号库协作（Enhanced_Media_Helper）、扩展宿主（第三方油猴库接入，含选源 picker 按钮组 pickButtons）、全站配置备份（WebDAV 可加密）、window.JavCodeKit 开放 API
 // @author       You
 // @include      *://*jav*/*
@@ -60,8 +60,8 @@
     if (_pageWin.JavCodeKit && _pageWin.JavCodeKit.__ready) return;
 
     const NS = 'jcs';
-    const STYLE_VER = '1.5.97';
-    const SCRIPT_VER = '1.5.97';
+    const STYLE_VER = '1.5.98';
+    const SCRIPT_VER = '1.5.98';
     const IS_CBOX = /(^|\.)cbox\.ws$/i.test(location.hostname || '');
     const CBOX_MSG_SOURCE = 'jcs-cbox';
     const ENC_MARK = 'jcs-aes-gcm-v1';
@@ -2153,8 +2153,8 @@
         const o = opts || {};
         if (o.title) return o.title;
         return preferExternalSearch()
-            ? '点击：选搜索网站（按源 内/新 打开）· Alt+点击：复制 · Alt+Shift+点击：加入番号库'
-            : '点击：复制 · 双击：在本页打开搜索 · Alt+Shift+点击：加入番号库';
+            ? '点击：选搜索网站（按源打开方式）· Alt+点击：复制 · Alt+Shift+点击：加入番号库'
+            : '点击：复制 · 双击：打开搜索 · Alt+Shift+点击：加入番号库';
     }
 
     function bindChipCopy(btn, opts) {
@@ -2865,11 +2865,12 @@
 
     function normalizeProviderOpenMode(mode) {
         const value = String(mode || '').trim().toLowerCase();
-        return value === 'external' ? 'external' : 'embed';
+        return value === 'external' || value === 'follow' ? value : 'embed';
     }
 
     function providerOpenModeLabel(mode) {
-        return normalizeProviderOpenMode(mode) === 'external' ? '新' : '内';
+        const value = normalizeProviderOpenMode(mode);
+        return value === 'external' ? '新' : value === 'follow' ? '跟随（外部）' : '内';
     }
 
     function normalizeProvider(p, idx) {
@@ -3107,7 +3108,7 @@
         el.removeAttribute('role');
         el.removeAttribute('tabindex');
         const tip = el.getAttribute('title') || '';
-        if (/点击选搜索网站|点击在本页搜索|Alt\+复制|点卡片其他区域/.test(tip)) {
+        if (/点击选搜索网站|点击打开搜索|Alt\+复制|点卡片其他区域/.test(tip)) {
             el.removeAttribute('title');
         }
     }
@@ -3145,7 +3146,7 @@
                         neu.removeAttribute('aria-label');
                     }
                     const tip = neu.getAttribute('title') || '';
-                    if (/点击选搜索网站|点击在本页搜索|Alt\+复制/.test(tip)) neu.removeAttribute('title');
+                    if (/点击选搜索网站|点击打开搜索|Alt\+复制/.test(tip)) neu.removeAttribute('title');
                     try {
                         neu.querySelectorAll('.' + NS + '-code-mark').forEach(stripCodeMark);
                     } catch (e) { /* ignore */ }
@@ -4949,9 +4950,9 @@
         const c = String(code || '').trim();
         if (!c) return '';
         if (preferExternalSearch()) {
-            return c + ' · 点击选搜索网站（按源 内/新 打开）· Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
+            return c + ' · 点击选搜索网站（按源打开方式）· Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
         }
-        return c + ' · 点击在本页搜索 · Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
+        return c + ' · 点击打开搜索 · Alt+复制 · Alt+Shift+点击加入番号库' + (native ? ' · Ctrl+点击打开原网页' : '');
     }
 
     /** 是否为整卡链接（含图/多块结构）——不可套用行内高亮样式，否则布局错乱 */
@@ -5064,7 +5065,7 @@
             const neu = a.cloneNode(true);
             neu.classList.remove(NS + '-link', 'is-native', 'is-native-card', 'is-pick-on');
             const tip = neu.getAttribute('title') || '';
-            if (/点击选搜索网站|点击在本页搜索|Alt\+复制/.test(tip)) neu.removeAttribute('title');
+            if (/点击选搜索网站|点击打开搜索|Alt\+复制/.test(tip)) neu.removeAttribute('title');
             if (neu.getAttribute('aria-label') && /番号/.test(neu.getAttribute('aria-label') || '')) {
                 neu.removeAttribute('aria-label');
             }
@@ -7725,11 +7726,11 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         if (foot) {
             if (preferExternalSearch()) {
                 foot.textContent = n
-                    ? '点击番号 → 选网站，按源内/新打开 · Alt 复制'
-                    : '输入番号后搜索 · 先选源，按源内/新打开';
+                    ? '点击番号 → 选网站，按源打开方式 · Alt 复制'
+                    : '输入番号后搜索 · 先选源，按源打开方式';
             } else {
                 foot.textContent = n
-                    ? '点击复制 · 双击在本页搜索 · 可改「外/内」打开方式'
+                    ? '点击复制 · 双击打开搜索 · 可改「外/内」打开方式'
                     : '可手动输入 · 点「外/内」切换打开方式';
             }
         }
@@ -7924,7 +7925,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
               <div class="jcs-card-hd">
                 <div>
                   <strong>点番号时</strong>
-                  <p>选择默认打开方式。可随时改，立即生效。</p>
+                  <p>选择站点级打开方式。搜索源可单独设为「内 / 新 / 跟随（外部）」，源设置优先于这里。可随时改，立即生效。</p>
                 </div>
               </div>
               <div class="jcs-seg-mode" id="${NS}-cfg-open-mode" role="group" aria-label="打开方式">
@@ -8200,7 +8201,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
             <div class="jcs-source-pane is-on" data-source-pane="providers">
               <div class="jcs-card">
                 <div class="jcs-src-toolbar">
-                  <p>点名称设为当前源；✎ 编辑；× 删除。网址可用 <code>{code}</code> / <code>{CODE}</code> / <code>{code_lower}</code>。打开方式按源设置，内优先（站点或源任一为「内」即本页预览）。</p>
+                  <p>点名称设为当前源；✎ 编辑；× 删除。网址可用 <code>{code}</code> / <code>{CODE}</code> / <code>{code_lower}</code>。打开方式按源设置：内（本页预览）/ 新（新标签）/ 跟随（外部，看站点级设置）；源设置优先。</p>
                   <div class="jcs-src-toolbar-btns">
                     <button type="button" class="jcs-btn" id="${NS}-cfg-reset" title="恢复内置搜索源">恢复默认</button>
                     <button type="button" class="jcs-btn solid" id="${NS}-fadd" title="在下方表单添加新搜索源">＋ 添加</button>
@@ -8228,6 +8229,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
                   <label>打开方式<select id="${NS}-fopen">
                     <option value="embed">内 · 本页预览（默认）</option>
                     <option value="external">新 · 新标签打开</option>
+                    <option value="follow">跟随（外部）</option>
                   </select></label>
                 </div>
                 <p class="jcs-form-tip" id="${NS}-form-tip">提示：保存可用 <kbd>Enter</kbd>，取消编辑可用 <kbd>Esc</kbd></p>
@@ -8476,9 +8478,12 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         return isUserPreferExternal() || isHostFrameBlocked() || pageMetaBlocksFrames();
     }
 
-    /** 站点级与源级任一为内 → 本页预览（内优先）；仅站点级与源都要求新标签时才新标签打开 */
+    /** 源级优先：external 始终新标签；follow 跟随站点级有效设置（preferExternalSearch）；embed 始终本页预览 */
     function providerOpensExternal(p) {
-        return normalizeProviderOpenMode(p && p.openMode) === 'external' && preferExternalSearch();
+        const mode = normalizeProviderOpenMode(p && p.openMode);
+        if (mode === 'external') return true;
+        if (mode === 'follow') return preferExternalSearch();
+        return false;
     }
 
     function applyExtModeUi() {
@@ -9643,8 +9648,9 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const metaBlock = pageMetaBlocksFrames();
         const autoBlock = isHostFrameBlocked() || metaBlock;
         const forceIframe = p && p.mode === 'iframe';
-        const providerExternal = normalizeProviderOpenMode(p && p.openMode) === 'external';
-        const skipEmbed = metaBlock || (!o.forceEmbed && !forceIframe && (isHostFrameBlocked() || (userExt && providerExternal)));
+        const providerMode = normalizeProviderOpenMode(p && p.openMode);
+        const wantsExternal = providerOpensExternal(p);
+        const skipEmbed = metaBlock || (!o.forceEmbed && !forceIframe && (wantsExternal || isHostFrameBlocked()));
         if (skipEmbed) {
             if (frame) {
                 try { frame.src = 'about:blank'; } catch (e) { /* ignore */ }
@@ -9658,9 +9664,11 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
             if (autoBlock) markHostFrameBlocked();
             showFrameFallback(
                 url,
-                userExt && !autoBlock
-                    ? '你选择了「新标签打开」。点下方网站即可；若想在本页预览，先点「本页预览/内」，再点「再试本页预览」。'
-                    : '本站不允许在页面里嵌套显示搜索结果。请点下方网站，用新标签打开。'
+                providerMode === 'external' && !userExt && !autoBlock
+                    ? '该搜索源已设为「新标签打开」。点下方网站即可。'
+                    : userExt && !autoBlock
+                        ? '你选择了「新标签打开」。点下方网站即可；若想在本页预览，先点「本页预览/内」，再点「再试本页预览」。'
+                        : '本站不允许在页面里嵌套显示搜索结果。请点下方网站，用新标签打开。'
             );
             return;
         }
@@ -10740,11 +10748,11 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         const hint = document.getElementById(NS + '-cfg-open-hint');
         if (hint) {
             if (userExt) {
-                hint.innerHTML = '当前选择：<b>新标签打开</b>。点番号先出选源面板，源按内/新打开（内优先）。';
+                hint.innerHTML = '当前选择：<b>新标签打开</b>。点番号先出选源面板，按各源的打开方式打开；「跟随（外部）」的源跟随本站设置。';
             } else if (autoBlock) {
-                hint.innerHTML = '本站限制了嵌入：点番号先出选源面板，源设「内」会尝试本页预览（禁嵌时回退），源设「新」用新标签打开。';
+                hint.innerHTML = '本站限制了嵌入：点番号先出选源面板；「内」会尝试本页预览（禁嵌时回退），「新」或「跟随（外部）」用新标签打开。';
             } else {
-                hint.innerHTML = '当前选择：<b>本页预览</b>。点番号在弹窗里打开搜索页。';
+                hint.innerHTML = '当前选择：<b>本页预览</b>。点番号在弹窗里打开搜索页；源设「新」时仍会新标签打开。';
             }
         }
         const callout = document.getElementById(NS + '-cfg-open-callout');
@@ -11157,7 +11165,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
                 '<strong><i class="jcs-dot" aria-hidden="true"></i><span>' + name + '</span>' +
                 (active ? '<span class="jcs-prow-tag">使用中</span>' : '') +
                 (editing ? '<span class="jcs-prow-tag">编辑中</span>' : '') +
-                '<span class="jcs-prow-mode" title="预览方式 · 打开方式（内优先）">' +
+                '<span class="jcs-prow-mode" title="预览方式 · 打开方式">' +
                 escapeHtml(previewModeLabel(p.mode) + ' · ' + providerOpenModeLabel(p.openMode)) + '</span>' +
                 '</strong>' +
                 '<code>' + url + '</code>' +
@@ -11481,7 +11489,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
         }, 30);
     }
 
-    /** 大窗内搜索：源为新且站点外部时转新标签；否则 loadFrame 本页预览（不降级旁出选源） */
+    /** 大窗内搜索：源设为「新」（或「跟随（外部）」且站点外部）时转新标签；否则 loadFrame 本页预览（不降级旁出选源） */
     function runPopupSearch(code, opts) {
         const q = String(code || '').trim();
         if (!q) {
@@ -11544,7 +11552,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
     function openSearch(code, opts) {
         const o = opts || {};
         const normalized = normalizeSearchCode(code);
-        // 大窗已开：只在窗内换源/换番号；源为新且站点外部时由 runPopupSearch 转新标签
+        // 大窗已开：只在窗内换源/换番号；源设为「新」或「跟随（外部）」且站点外部时由 runPopupSearch 转新标签
         if (isSearchPopupOpen() || o.forceFull) {
             if (normalized || String(code || '').trim()) {
                 runPopupSearch(normalized || code, { forcePreview: !!o.forSettings });
@@ -11564,7 +11572,7 @@ a.${NS}-link.is-pick-on,button.jcs-chip.is-pick-on,button.jcs-item.is-pick-on{
             }
             return;
         }
-        // 站点级外部：一律先出选源面板，再按源 内/新 打开（内优先）
+        // 站点级外部：一律先出选源面板，再按各源打开方式打开（源设为「新」直接新标签；「内」仍本页预览；「跟随（外部）」跟随站点级外部设置）
         if (preferExternalSearch()) {
             let anchor = o.anchor || null;
             if (!anchor && o.event && o.event.currentTarget) anchor = o.event.currentTarget;
